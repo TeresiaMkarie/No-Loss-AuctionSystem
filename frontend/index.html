@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>No-Loss AuctionSystem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stellar-freighter-api/2.0.0/index.min.js"></script>
+<style>
+:root {
+  --bg: #06090f;
+  --bg2: #0c1220;
+  --bg3: #111827;
+  --border: rgba(99,178,255,0.12);
+  --border2: rgba(99,178,255,0.22);
+  --accent: #3b82f6;
+  --accent2: #60a5fa;
+  --accent3: #93c5fd;
+  --gold: #f59e0b;
+  --gold2: #fcd34d;
+  --green: #10b981;
+  --red: #ef4444;
+  --muted: #64748b;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --serif: 'DM Serif Display', serif;
+  --sans: 'Manrope', sans-serif;
+  --mono: 'DM Mono', monospace;
+  --radius: 12px;
+  --radius-lg: 20px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* Background grid */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(59,130,246,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,0.03) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;z-index:0
+}
+
+/* Glow orbs */
+.orb{position:fixed;border-radius:50%;filter:blur(80px);pointer-events:none;z-index:0}
+.orb1{width:500px;height:500px;background:rgba(59,130,246,0.06);top:-100px;right:-100px}
+.orb2{width:400px;height:400px;background:rgba(245,158,11,0.04);bottom:-100px;left:-100px}
+
+header{
+  position:relative;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:1.25rem 2rem;
+  border-bottom:1px solid var(--border);
+  background:rgba(6,9,15,0.8);
+  backdrop-filter:blur(20px);
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{
+  width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),var(--gold));
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px
+}
+.logo-text{font-family:var(--serif);font-size:1.2rem;letter-spacing:-0.02em}
+.logo-sub{font-size:0.7rem;color:var(--muted);letter-spacing:0.05em;text-transform:uppercase}
+
+#wallet-btn{
+  display:flex;align-items:center;gap:8px;
+  padding:0.5rem 1.25rem;border-radius:8px;
+  border:1px solid var(--border2);
+  background:rgba(59,130,246,0.08);
+  color:var(--accent2);font-size:0.85rem;font-weight:600;
+  cursor:pointer;transition:all 0.2s;font-family:var(--sans)
+}
+#wallet-btn:hover{background:rgba(59,130,246,0.16);border-color:var(--accent)}
+#wallet-btn.connected{background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.3);color:var(--green)}
+.wallet-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+main{position:relative;z-index:5;max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+
+/* Network badge */
+.network-bar{
+  display:flex;align-items:center;gap:8px;
+  padding:0.5rem 1rem;border-radius:8px;
+  background:var(--bg2);border:1px solid var(--border);
+  font-size:0.78rem;color:var(--text2);margin-bottom:2rem;
+  width:fit-content
+}
+.net-dot{width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* Hero section */
+.hero{text-align:center;margin-bottom:3rem}
+.hero h1{font-family:var(--serif);font-size:clamp(2rem,5vw,3.5rem);letter-spacing:-0.03em;line-height:1.1;margin-bottom:0.75rem}
+.hero h1 span{color:var(--accent2)}
+.hero p{color:var(--text2);font-size:1rem;max-width:500px;margin:0 auto;line-height:1.7}
+
+/* Status badge */
+.status-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:0.25rem 0.75rem;border-radius:100px;
+  font-size:0.75rem;font-weight:600;letter-spacing:0.05em;text-transform:uppercase
+}
+.status-active{background:rgba(16,185,129,0.12);color:var(--green);border:1px solid rgba(16,185,129,0.25)}
+.status-finalized{background:rgba(59,130,246,0.12);color:var(--accent2);border:1px solid var(--border2)}
+.status-cancelled{background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.2)}
+.status-none{background:rgba(100,116,139,0.15);color:var(--muted);border:1px solid rgba(100,116,139,0.2)}
+
+/* Grid layout */
+.grid{display:grid;grid-template-columns:1fr 380px;gap:1.5rem;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+
+/* Cards */
+.card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:1.5rem;
+  position:relative;overflow:hidden
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(99,178,255,0.2),transparent)
+}
+.card-title{
+  font-size:0.72rem;font-weight:700;letter-spacing:0.08em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:1.25rem;
+  display:flex;align-items:center;gap:8px
+}
+.card-title-icon{font-size:14px;opacity:0.7}
+
+/* Auction info block */
+.auction-name{
+  font-family:var(--serif);font-size:1.8rem;letter-spacing:-0.02em;
+  line-height:1.2;margin-bottom:0.75rem
+}
+.auction-meta{display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1.5rem}
+.meta-pill{
+  display:flex;align-items:center;gap:6px;
+  padding:0.3rem 0.75rem;border-radius:8px;
+  background:var(--bg3);border:1px solid var(--border);
+  font-size:0.8rem;color:var(--text2)
+}
+.meta-pill strong{color:var(--text);font-weight:600}
+
+/* Bid stats row */
+.bid-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem}
+.stat-box{
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  padding:1rem;text-align:center
+}
+.stat-value{font-size:1.4rem;font-weight:700;color:var(--text);font-family:var(--mono)}
+.stat-value.gold{color:var(--gold2)}
+.stat-label{font-size:0.72rem;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:0.05em}
+
+/* Countdown */
+.countdown{
+  display:flex;gap:12px;justify-content:center;align-items:center;
+  padding:1rem;background:var(--bg3);border-radius:var(--radius);
+  border:1px solid var(--border);margin-bottom:1.5rem
+}
+.time-unit{text-align:center}
+.time-num{
+  font-family:var(--mono);font-size:1.8rem;font-weight:500;
+  color:var(--accent2);line-height:1;display:block
+}
+.time-sep{font-size:1.5rem;color:var(--muted);align-self:flex-start;margin-top:4px}
+.time-label{font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted)}
+
+/* History */
+.bid-history{max-height:200px;overflow-y:auto}
+.bid-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0.6rem 0;border-bottom:1px solid var(--border)
+}
+.bid-item:last-child{border-bottom:none}
+.bidder-addr{font-family:var(--mono);font-size:0.78rem;color:var(--text2)}
+.bid-amount{font-family:var(--mono);font-size:0.85rem;font-weight:600;color:var(--gold2)}
+.bid-time{font-size:0.72rem;color:var(--muted)}
+.bid-winner{color:var(--green);font-size:11px;font-weight:700;background:rgba(16,185,129,0.1);padding:2px 6px;border-radius:4px}
+
+/* Panel cards */
+.panel{display:flex;flex-direction:column;gap:1rem}
+.action-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:1.25rem;
+  position:relative;overflow:hidden
+}
+.action-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(99,178,255,0.15),transparent)
+}
+
+/* Forms */
+.field{margin-bottom:1rem}
+.field label{display:block;font-size:0.78rem;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em}
+.field input,.field select,.field textarea{
+  width:100%;background:var(--bg3);border:1px solid var(--border);
+  border-radius:8px;padding:0.65rem 0.9rem;
+  color:var(--text);font-family:var(--sans);font-size:0.9rem;
+  transition:border-color 0.2s;outline:none
+}
+.field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,0.1)}
+.field textarea{resize:vertical;min-height:70px}
+.field select option{background:var(--bg3)}
+
+/* Buttons */
+.btn{
+  width:100%;padding:0.75rem;border-radius:10px;
+  font-family:var(--sans);font-size:0.9rem;font-weight:700;
+  cursor:pointer;transition:all 0.2s;border:none;letter-spacing:0.01em
+}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#2563eb);color:#fff}
+.btn-primary:hover{background:linear-gradient(135deg,var(--accent2),var(--accent));transform:translateY(-1px)}
+.btn-gold{background:linear-gradient(135deg,var(--gold),#d97706);color:#1a0a00}
+.btn-gold:hover{background:linear-gradient(135deg,var(--gold2),var(--gold));transform:translateY(-1px)}
+.btn-ghost{background:transparent;color:var(--red);border:1px solid rgba(239,68,68,0.3)}
+.btn-ghost:hover{background:rgba(239,68,68,0.08)}
+.btn-outline{background:transparent;color:var(--green);border:1px solid rgba(16,185,129,0.3)}
+.btn-outline:hover{background:rgba(16,185,129,0.08)}
+.btn:disabled{opacity:0.35;cursor:not-allowed;transform:none!important}
+.btn-sm{width:auto;padding:0.45rem 1rem;font-size:0.8rem}
+
+/* Divider */
+.divider{border:none;border-top:1px solid var(--border);margin:1rem 0}
+
+/* Toast */
+#toast{
+  position:fixed;bottom:1.5rem;right:1.5rem;z-index:1000;
+  max-width:360px;pointer-events:none
+}
+.toast-item{
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:12px;padding:0.9rem 1.1rem;margin-top:8px;
+  display:flex;gap:10px;align-items:flex-start;
+  animation:slideIn 0.3s ease;
+  box-shadow:0 20px 40px rgba(0,0,0,0.5)
+}
+.toast-item.success{border-color:rgba(16,185,129,0.4)}
+.toast-item.error{border-color:rgba(239,68,68,0.4)}
+.toast-icon{font-size:1.1rem;flex-shrink:0;margin-top:1px}
+.toast-msg{font-size:0.85rem;line-height:1.5}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+
+/* Admin panel */
+.admin-toggle{
+  display:flex;align-items:center;justify-content:space-between;
+  cursor:pointer;padding:0;
+}
+.admin-toggle h3{font-size:0.85rem;font-weight:700;color:var(--text2);display:flex;align-items:center;gap:6px}
+.admin-section{display:none;margin-top:1rem}
+.admin-section.open{display:block}
+.chevron{transition:transform 0.2s;font-size:0.7rem;color:var(--muted)}
+.chevron.open{transform:rotate(180deg)}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;background:var(--bg3);padding:4px;border-radius:10px;margin-bottom:1rem}
+.tab{
+  flex:1;padding:0.45rem;text-align:center;border-radius:7px;
+  font-size:0.8rem;font-weight:600;cursor:pointer;
+  transition:all 0.2s;color:var(--muted);border:none;background:none;
+  font-family:var(--sans)
+}
+.tab.active{background:var(--bg2);color:var(--text);border:1px solid var(--border)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* Loading spinner */
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Truncate address */
+.addr{font-family:var(--mono);font-size:0.78rem;color:var(--muted)}
+
+/* Empty state */
+.empty{text-align:center;padding:2rem;color:var(--muted);font-size:0.88rem}
+.empty-icon{font-size:2rem;margin-bottom:0.5rem;display:block}
+
+/* Responsive */
+@media(max-width:600px){
+  .bid-stats{grid-template-columns:repeat(3,1fr)}
+  header{padding:1rem}
+  main{padding:1rem}
+}
+</style>
+<script src="https://unpkg.com/@stellar/freighter-api@2.0.1/dist/index.js"></script>
+</head>
+
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-text">NoLoss Auction</div>
+      <div class="logo-sub">Stellar · Soroban</div>
+    </div>
+  </div>
+  <button id="wallet-btn" onclick="connectWallet()">
+    <div class="wallet-dot"></div>
+    <span id="wallet-label">Connect Freighter</span>
+  </button>
+</header>
+
+<main>
+  <div class="network-bar">
+    <div class="net-dot"></div>
+    <span>Stellar Testnet</span>
+    <span style="color:var(--border2)">|</span>
+    <span id="contract-id-short" class="addr">Contract: not configured</span>
+  </div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>Bid Freely.<br/><span>Lose Nothing.</span></h1>
+    <p>A decentralised no-loss auction on Stellar. Every outbid bidder is refunded automatically on-chain.</p>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid">
+
+    <!-- Left column: Auction Info -->
+    <div>
+      <!-- Auction Card -->
+      <div class="card" style="margin-bottom:1.5rem">
+        <div class="card-title"><span class="card-title-icon">🏷</span> Current Auction</div>
+
+        <div id="auction-loading" style="text-align:center;padding:2rem;color:var(--muted)">
+          <div class="spinner"></div> Loading auction state…
+        </div>
+
+        <div id="auction-content" style="display:none">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:0.75rem">
+            <div class="auction-name" id="auction-name">—</div>
+            <span id="auction-status" class="status-badge status-none">—</span>
+          </div>
+
+          <div class="auction-meta" id="auction-meta">
+            <div class="meta-pill">Seller: <strong id="meta-seller" class="addr" style="margin-left:4px">—</strong></div>
+            <div class="meta-pill">Reserve: <strong id="meta-reserve" style="margin-left:4px">—</strong></div>
+            <div class="meta-pill">Token: <strong id="meta-token" class="addr" style="margin-left:4px">—</strong></div>
+          </div>
+
+          <div class="bid-stats">
+            <div class="stat-box">
+              <div class="stat-value gold" id="stat-highest">0</div>
+              <div class="stat-label">Highest Bid</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-value" id="stat-reserve">0</div>
+              <div class="stat-label">Reserve</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-value" id="stat-bidcount">0</div>
+              <div class="stat-label">Bids</div>
+            </div>
+          </div>
+
+          <!-- Countdown -->
+          <div class="countdown" id="countdown-block">
+            <div class="time-unit"><span class="time-num" id="t-days">00</span><span class="time-label">Days</span></div>
+            <div class="time-sep">:</div>
+            <div class="time-unit"><span class="time-num" id="t-hours">00</span><span class="time-label">Hrs</span></div>
+            <div class="time-sep">:</div>
+            <div class="time-unit"><span class="time-num" id="t-mins">00</span><span class="time-label">Min</span></div>
+            <div class="time-sep">:</div>
+            <div class="time-unit"><span class="time-num" id="t-secs">00</span><span class="time-label">Sec</span></div>
+          </div>
+
+          <!-- Highest bidder -->
+          <div id="winner-block" style="display:none;padding:0.75rem;background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.2);border-radius:10px;margin-bottom:1rem">
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--gold);margin-bottom:4px">🏆 Current Leader</div>
+            <div class="addr" id="winner-addr">—</div>
+            <div style="font-family:var(--mono);font-size:1rem;font-weight:600;color:var(--gold2)" id="winner-bid">—</div>
+          </div>
+        </div>
+
+        <div id="no-auction" style="display:none" class="empty">
+          <span class="empty-icon">📭</span>
+          No auction found.<br/>Create one using the panel.
+        </div>
+      </div>
+
+      <!-- Bid History -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">📜</span> Bid History</div>
+        <div id="bid-history" class="bid-history">
+          <div class="empty"><span class="empty-icon">💤</span>No bids placed yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right column: Actions Panel -->
+    <div class="panel">
+
+      <!-- Place Bid -->
+      <div class="action-card">
+        <div class="card-title"><span class="card-title-icon">⚡</span> Place a Bid</div>
+        <div class="field">
+          <label>Your Bid Amount (token units)</label>
+          <input type="number" id="bid-amount" placeholder="e.g. 1500" min="1"/>
+        </div>
+        <div class="field">
+          <label>Your Stellar Address</label>
+          <input type="text" id="bid-address" placeholder="G…" style="font-family:var(--mono);font-size:0.8rem"/>
+        </div>
+        <button class="btn btn-gold" id="bid-btn" onclick="placeBid()">
+          Place Bid →
+        </button>
+        <p style="font-size:0.74rem;color:var(--muted);margin-top:8px;text-align:center">
+          Previous leader is refunded automatically on-chain
+        </p>
+      </div>
+
+      <!-- Finalize -->
+      <div class="action-card">
+        <div class="card-title"><span class="card-title-icon">✅</span> Finalize Auction</div>
+        <p style="font-size:0.83rem;color:var(--text2);margin-bottom:1rem;line-height:1.6">
+          After the deadline, anyone can finalise. The winning bid is transferred to the seller.
+        </p>
+        <button class="btn btn-outline" onclick="finalizeAuction()">Finalize Auction</button>
+      </div>
+
+      <!-- Admin accordion -->
+      <div class="action-card">
+        <div class="admin-toggle" onclick="toggleAdmin()">
+          <h3><span>⚙️</span> Admin / Seller Actions</h3>
+          <span class="chevron" id="admin-chevron">▼</span>
+        </div>
+        <div class="admin-section" id="admin-section">
+
+          <!-- Tabs -->
+          <div class="tabs">
+            <button class="tab active" onclick="switchTab('create',this)">Create</button>
+            <button class="tab" onclick="switchTab('cancel',this)">Cancel</button>
+            <button class="tab" onclick="switchTab('init',this)">Init</button>
+          </div>
+
+          <!-- Create Auction tab -->
+          <div class="tab-content active" id="tab-create">
+            <div class="field">
+              <label>Item Description</label>
+              <textarea id="create-desc" placeholder="e.g. Rare Stellar NFT #001 — 1 of 1"></textarea>
+            </div>
+            <div class="field">
+              <label>Seller Address</label>
+              <input type="text" id="create-seller" placeholder="G…" style="font-size:0.8rem;font-family:var(--mono)"/>
+            </div>
+            <div class="field">
+              <label>SEP-41 Token Address</label>
+              <input type="text" id="create-token" placeholder="C…" style="font-size:0.8rem;font-family:var(--mono)"/>
+            </div>
+            <div class="field">
+              <label>Reserve Price (token units)</label>
+              <input type="number" id="create-reserve" placeholder="1000" min="1"/>
+            </div>
+            <div class="field">
+              <label>Deadline (Unix timestamp)</label>
+              <input type="number" id="create-deadline" placeholder="e.g. 1800000000"/>
+              <div style="font-size:0.73rem;color:var(--muted);margin-top:4px">
+                Now: <span id="now-ts"></span>
+                <button onclick="setDeadline24h()" style="background:none;border:none;color:var(--accent2);font-size:0.73rem;cursor:pointer;font-family:var(--sans)">+24h</button>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="createAuction()">Create Auction →</button>
+          </div>
+
+          <!-- Cancel tab -->
+          <div class="tab-content" id="tab-cancel">
+            <p style="font-size:0.83rem;color:var(--text2);margin-bottom:1rem;line-height:1.6">
+              Cancel is only permitted if no bids have been placed and you are the seller.
+            </p>
+            <div class="field">
+              <label>Seller Address</label>
+              <input type="text" id="cancel-caller" placeholder="G…" style="font-size:0.8rem;font-family:var(--mono)"/>
+            </div>
+            <button class="btn btn-ghost" onclick="cancelAuction()">Cancel Auction</button>
+          </div>
+
+          <!-- Init tab -->
+          <div class="tab-content" id="tab-init">
+            <p style="font-size:0.83rem;color:var(--text2);margin-bottom:1rem;line-height:1.6">
+              One-time contract initialisation. Sets the admin address. Call once after deploying.
+            </p>
+            <div class="field">
+              <label>Admin Address</label>
+              <input type="text" id="init-admin" placeholder="G…" style="font-size:0.8rem;font-family:var(--mono)"/>
+            </div>
+            <button class="btn btn-primary" onclick="initContract()">Initialize →</button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Contract info -->
+      <div class="action-card" style="padding:1rem">
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:10px">Contract Config</div>
+        <div style="font-size:0.75rem;color:var(--text2);margin-bottom:6px">
+          Contract ID:
+          <span class="addr" id="cfg-contract">—</span>
+        </div>
+        <div style="font-size:0.75rem;color:var(--text2);margin-bottom:6px">
+          Network:
+          <span style="color:var(--gold)">Stellar Testnet</span>
+        </div>
+        <div style="font-size:0.75rem;color:var(--text2)">
+          RPC: <span class="addr">soroban-testnet.stellar.org</span>
+        </div>
+        <hr class="divider"/>
+        <button class="btn btn-sm btn-outline" onclick="refreshAuction()" style="font-size:0.78rem;padding:0.4rem 1rem">
+          ↻ Refresh State
+        </button>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ─── Config ───────────────────────────────────────────────────────────────────
+const CONFIG = {
+  contractId: 'CC4LWAYW5RVBBGX6HUJQNX2JY7RDCUPJZHCJRB7XDWGER6YFQUNN7CQS',  // Replace with deploy.sh output
+  rpcUrl: 'https://soroban-testnet.stellar.org',
+  networkPassphrase: 'Test SDF Network ; September 2015',
+  network: 'TESTNET',
+};
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let walletConnected = false;
+let walletAddress = '';
+let auctionState = null;
+let bidHistory = [];
+let countdownInterval = null;
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  updateNowTimestamp();
+  setInterval(updateNowTimestamp, 1000);
+  document.getElementById('cfg-contract').textContent = truncate(CONFIG.contractId);
+  document.getElementById('contract-id-short').textContent = 'Contract: ' + truncate(CONFIG.contractId, 8, 6);
+  loadMockAuction(); // Loads demo data (replace with real SDK calls)
+});
+
+function updateNowTimestamp() {
+  document.getElementById('now-ts').textContent = Math.floor(Date.now() / 1000);
+}
+
+function setDeadline24h() {
+  document.getElementById('create-deadline').value = Math.floor(Date.now() / 1000) + 86400;
+}
+
+// ─── Mock data (replace with real AuctionClient calls) ────────────────────────
+function loadMockAuction() {
+  setTimeout(() => {
+    auctionState = {
+      seller: 'GDEMO3SELLER1234567890ABCDEFGHIJ',
+      token: 'CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF',
+      item_description: 'Stellar Genesis Block Certificate — 1 of 1',
+      reserve_price: 1000n,
+      deadline: BigInt(Math.floor(Date.now() / 1000) + 3600 * 8),
+      highest_bid: 4500n,
+      highest_bidder: 'GBIDDER9XYZ1ABCDEFGHIJ234567890',
+      status: 'Active',
+    };
+    bidHistory = [
+      { address: 'GFIRST1ABC23456789', amount: 1000, time: Date.now() - 3600000 * 5 },
+      { address: 'GSECOND9DEF23456789', amount: 2200, time: Date.now() - 3600000 * 3 },
+      { address: 'GBIDDER9XYZ1ABCDEF', amount: 4500, time: Date.now() - 3600000 },
+    ];
+    renderAuction();
+    renderHistory();
+  }, 800);
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function renderAuction() {
+  document.getElementById('auction-loading').style.display = 'none';
+  if (!auctionState) {
+    document.getElementById('no-auction').style.display = 'block';
+    return;
+  }
+  document.getElementById('auction-content').style.display = 'block';
+  document.getElementById('no-auction').style.display = 'none';
+
+  const a = auctionState;
+  document.getElementById('auction-name').textContent = a.item_description;
+
+  const statusEl = document.getElementById('auction-status');
+  const statusMap = { Active: ['Active', 'status-active'], Finalized: ['Finalized', 'status-finalized'], Cancelled: ['Cancelled', 'status-cancelled'] };
+  const [label, cls] = statusMap[a.status] || ['Unknown', 'status-none'];
+  statusEl.textContent = label;
+  statusEl.className = 'status-badge ' + cls;
+
+  document.getElementById('meta-seller').textContent = truncate(a.seller);
+  document.getElementById('meta-reserve').textContent = formatAmount(a.reserve_price) + ' tokens';
+  document.getElementById('meta-token').textContent = truncate(String(a.token));
+
+  document.getElementById('stat-highest').textContent = formatAmount(a.highest_bid);
+  document.getElementById('stat-reserve').textContent = formatAmount(a.reserve_price);
+  document.getElementById('stat-bidcount').textContent = bidHistory.length;
+
+  if (a.highest_bidder) {
+    document.getElementById('winner-block').style.display = 'block';
+    document.getElementById('winner-addr').textContent = truncate(a.highest_bidder);
+    document.getElementById('winner-bid').textContent = formatAmount(a.highest_bid) + ' tokens';
+  }
+
+  startCountdown(Number(a.deadline));
+}
+
+function renderHistory() {
+  const el = document.getElementById('bid-history');
+  if (!bidHistory.length) {
+    el.innerHTML = '<div class="empty"><span class="empty-icon">💤</span>No bids placed yet.</div>';
+    return;
+  }
+  el.innerHTML = [...bidHistory].reverse().map((b, i) => `
+    <div class="bid-item">
+      <div>
+        <div class="bidder-addr">${truncate(b.address, 6, 4)}</div>
+        <div class="bid-time">${timeAgo(b.time)}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="bid-amount">${b.amount.toLocaleString()} tokens</div>
+        ${i === 0 ? '<span class="bid-winner">🏆 Leading</span>' : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function startCountdown(deadlineTs) {
+  if (countdownInterval) clearInterval(countdownInterval);
+  function tick() {
+    const remaining = deadlineTs - Math.floor(Date.now() / 1000);
+    if (remaining <= 0) {
+      clearInterval(countdownInterval);
+      ['t-days','t-hours','t-mins','t-secs'].forEach(id => document.getElementById(id).textContent = '00');
+      return;
+    }
+    const d = Math.floor(remaining / 86400);
+    const h = Math.floor((remaining % 86400) / 3600);
+    const m = Math.floor((remaining % 3600) / 60);
+    const s = remaining % 60;
+    document.getElementById('t-days').textContent = String(d).padStart(2,'0');
+    document.getElementById('t-hours').textContent = String(h).padStart(2,'0');
+    document.getElementById('t-mins').textContent = String(m).padStart(2,'0');
+    document.getElementById('t-secs').textContent = String(s).padStart(2,'0');
+  }
+  tick();
+  countdownInterval = setInterval(tick, 1000);
+}
+
+// ─── Wallet ───────────────────────────────────────────────────────────────────
+async function connectWallet() {
+  const btn = document.getElementById('wallet-btn');
+  try {
+    btn.innerHTML = '<span class="spinner"></span> Connecting…';
+    await window.freighterApi.setAllowed();
+    
+const { address } = await window.freighterApi.requestAccess();
+    walletAddress = address;
+    walletConnected = true;
+
+    document.getElementById('bid-address').value = walletAddress;
+    document.getElementById('init-admin').value = walletAddress;
+    document.getElementById('create-seller').value = walletAddress;
+    document.getElementById('cancel-caller').value = walletAddress;
+
+    btn.innerHTML = '<div class="wallet-dot"></div><span>' + truncate(walletAddress, 5, 4) + '</span>';
+    btn.classList.add('connected');
+    toast('Freighter connected: ' + truncate(walletAddress), 'success');
+  } catch (e) {
+    btn.innerHTML = '<div class="wallet-dot"></div><span>Connect Freighter</span>';
+    toast('Failed to connect: ' + e.message, 'error');
+  }
+}
+
+// ─── Contract Actions (demo — wire to AuctionClient for production) ────────────
+async function placeBid() {
+  const amount = parseFloat(document.getElementById('bid-amount').value);
+  const address = document.getElementById('bid-address').value.trim();
+
+  if (!amount || amount <= 0) return toast('Enter a valid bid amount', 'error');
+  if (!address) return toast('Enter your Stellar address', 'error');
+  if (!auctionState) return toast('No active auction found', 'error');
+  if (auctionState.status !== 'Active') return toast('Auction is not active', 'error');
+
+  const minBid = Number(auctionState.highest_bid) > 0 ? Number(auctionState.highest_bid) + 1 : Number(auctionState.reserve_price);
+  if (amount < minBid) return toast(`Bid must be at least ${minBid.toLocaleString()} tokens`, 'error');
+
+  setLoading('bid-btn', true, 'Placing bid…');
+
+  try {
+    // ↓ Replace with: await auctionClient.placeBid(freighterSigner, address, BigInt(amount));
+    await mockDelay(1800);
+
+    const prev = auctionState.highest_bidder;
+    if (prev) toast(`Previous bidder ${truncate(prev)} refunded automatically ✓`, 'success');
+
+    auctionState.highest_bidder = address;
+    auctionState.highest_bid = BigInt(Math.round(amount));
+    bidHistory.push({ address, amount: Math.round(amount), time: Date.now() });
+
+    renderAuction();
+    renderHistory();
+    document.getElementById('bid-amount').value = '';
+    toast(`Bid of ${amount.toLocaleString()} tokens placed! 🎉`, 'success');
+  } catch (e) {
+    toast('Bid failed: ' + e.message, 'error');
+  } finally {
+    setLoading('bid-btn', false, 'Place Bid →');
+  }
+}
+
+async function finalizeAuction() {
+  if (!auctionState) return toast('No auction to finalize', 'error');
+  if (auctionState.status !== 'Active') return toast('Auction already ' + auctionState.status.toLowerCase(), 'error');
+
+  const deadlinePassed = Number(auctionState.deadline) < Math.floor(Date.now() / 1000);
+  if (!deadlinePassed) return toast('Deadline has not passed yet', 'error');
+
+  try {
+    // ↓ Replace with: await auctionClient.finalizeAuction(freighterSigner);
+    await mockDelay(1500);
+    auctionState.status = 'Finalized';
+    renderAuction();
+    const winner = auctionState.highest_bidder ? truncate(auctionState.highest_bidder) : 'None';
+    toast(`Auction finalized! Winner: ${winner}. Funds sent to seller. ✓`, 'success');
+  } catch (e) {
+    toast('Finalize failed: ' + e.message, 'error');
+  }
+}
+
+async function createAuction() {
+  const desc    = document.getElementById('create-desc').value.trim();
+  const seller  = document.getElementById('create-seller').value.trim();
+  const token   = document.getElementById('create-token').value.trim();
+  const reserve = parseFloat(document.getElementById('create-reserve').value);
+  const deadline = parseInt(document.getElementById('create-deadline').value);
+
+  if (!desc) return toast('Enter a description', 'error');
+  if (!seller) return toast('Enter seller address', 'error');
+  if (!token) return toast('Enter token address', 'error');
+  if (!reserve || reserve <= 0) return toast('Enter a valid reserve price', 'error');
+  if (!deadline || deadline <= Math.floor(Date.now() / 1000)) return toast('Deadline must be in the future', 'error');
+
+  try {
+    // ↓ Replace with: await auctionClient.createAuction(freighterSigner, { ... });
+    await mockDelay(2000);
+
+    auctionState = {
+      seller, token,
+      item_description: desc,
+      reserve_price: BigInt(Math.round(reserve)),
+      deadline: BigInt(deadline),
+      highest_bid: 0n,
+      highest_bidder: null,
+      status: 'Active',
+    };
+    bidHistory = [];
+
+    renderAuction();
+    renderHistory();
+    toast('Auction created successfully! 🚀', 'success');
+  } catch (e) {
+    toast('Create failed: ' + e.message, 'error');
+  }
+}
+
+async function cancelAuction() {
+  const caller = document.getElementById('cancel-caller').value.trim();
+  if (!caller) return toast('Enter your seller address', 'error');
+  if (!auctionState) return toast('No auction to cancel', 'error');
+  if (auctionState.status !== 'Active') return toast('Auction is not active', 'error');
+  if (auctionState.highest_bidder) return toast('Cannot cancel — bids exist on-chain', 'error');
+
+  try {
+    // ↓ Replace with: await auctionClient.cancelAuction(freighterSigner, caller);
+    await mockDelay(1200);
+    auctionState.status = 'Cancelled';
+    renderAuction();
+    toast('Auction cancelled.', 'success');
+  } catch (e) {
+    toast('Cancel failed: ' + e.message, 'error');
+  }
+}
+
+async function initContract() {
+  const admin = document.getElementById('init-admin').value.trim();
+  if (!admin) return toast('Enter admin address', 'error');
+  try {
+    // ↓ Replace with: await auctionClient.initialize(freighterSigner, admin);
+    await mockDelay(1500);
+    toast('Contract initialized with admin: ' + truncate(admin), 'success');
+  } catch (e) {
+    toast('Init failed: ' + e.message, 'error');
+  }
+}
+
+async function refreshAuction() {
+  document.getElementById('auction-content').style.display = 'none';
+  document.getElementById('auction-loading').style.display = 'block';
+  // ↓ Replace with: auctionState = await auctionClient.getAuction();
+  await mockDelay(700);
+  renderAuction();
+  renderHistory();
+  toast('State refreshed ✓', 'success');
+}
+
+// ─── UI helpers ───────────────────────────────────────────────────────────────
+function toggleAdmin() {
+  const s = document.getElementById('admin-section');
+  const c = document.getElementById('admin-chevron');
+  s.classList.toggle('open');
+  c.classList.toggle('open');
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function setLoading(id, loading, label) {
+  const btn = document.getElementById(id);
+  btn.disabled = loading;
+  btn.innerHTML = loading ? `<span class="spinner"></span>${label}` : label;
+}
+
+function toast(msg, type = 'info') {
+  const container = document.getElementById('toast');
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.innerHTML = `<span class="toast-icon">${icons[type]||'ℹ️'}</span><div class="toast-msg">${msg}</div>`;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+
+function truncate(addr, start = 6, end = 4) {
+  if (!addr || addr.length <= start + end + 3) return addr || '—';
+  return addr.slice(0, start) + '…' + addr.slice(-end);
+}
+
+function formatAmount(val) {
+  return Number(val).toLocaleString();
+}
+
+function timeAgo(ts) {
+  const d = Math.floor((Date.now() - ts) / 1000);
+  if (d < 60) return 'just now';
+  if (d < 3600) return Math.floor(d/60) + 'm ago';
+  if (d < 86400) return Math.floor(d/3600) + 'h ago';
+  return Math.floor(d/86400) + 'd ago';
+}
+
+function mockDelay(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+</script>
+</body>
+</html>
