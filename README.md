@@ -1,11 +1,11 @@
-# ⚡ No-Loss AuctionSystem— 
+# ⚡ No-Loss AuctionSystem 
 
 > A decentralised auction system built on Stellar using Soroban smart contracts (Rust).  
 > Every outbid bidder is **automatically refunded on-chain**. No funds are ever lost.
 
 ---
 
-## 🔗 Deployed Contract
+##  Deployed Contract
 
 | Item | Value |
 |------|-------|
@@ -16,7 +16,7 @@
 
 ---
 
-## 📌 Project Overview
+##  Project Overview
 
 The No-Loss Auction Protocol is a decentralised bidding system where:
 
@@ -28,7 +28,7 @@ The No-Loss Auction Protocol is a decentralised bidding system where:
 
 ---
 
-## 🏗 Architecture
+##  Architecture
 
 ```
 auction_system/
@@ -46,7 +46,7 @@ auction_system/
 
 ---
 
-## ✅ Smart Contract Features
+##  Smart Contract Features
 
 | Function | Description |
 |----------|-------------|
@@ -62,7 +62,7 @@ auction_system/
 
 ---
 
-## 🛡 Security Model
+##  Security Model
 
 - **No-loss guarantee** — refund happens atomically in the same transaction as the new bid. If the refund fails, the entire `place_bid` call is reverted.
 - **Deadline enforced on-chain** — bids after deadline are rejected by ledger timestamp.
@@ -152,7 +152,7 @@ Tests cover:
 
 ---
 
-## 🌐 Resources
+##  Resources
 
 - [Stellar Soroban Docs](https://developers.stellar.org/docs/build/smart-contracts/overview)
 - [SEP-41 Token Standard](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md)
